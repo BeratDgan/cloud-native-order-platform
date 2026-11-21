@@ -1,53 +1,142 @@
-# Sipariş Masası'nın AWS göçü
+# Bir siparişin AWS’deki yolu
 
-## Sunuma nasıl başlarım?
+**Sipariş Masası · Çalışma raporu**
 
-“Önceki aşamada Kubernetes ortamımı Azure'da kurdum. Bu turda aynı sipariş uygulamasını AWS'ye taşıdım. Göstereceğim akış bir siparişle başlıyor. Giriş ve yetkilendirme Keycloak ile yapılıyor, kayıt PostgreSQL'de tutuluyor, Kafka üzerinden olay yayımlanıyor ve sipariş bir yedekten ayrı bir veritabanına geri getiriliyor.”
+Berat Doğan · Kasım 2026
 
-## 1 · Altyapı ve AWS göçü
+> Azure’da kurduğum sipariş uygulamasını AWS’ye taşıdım. Çalıştığını göstermek için EKS’te bir sipariş oluşturdum. Aynı kaydı Kafka’da gördüm, PostgreSQL pod’unu yeniden oluşturduktan sonra okudum ve S3 yedeğinden ayrı bir veritabanına geri yükledim.
 
-Azure'daki AKS'nin karşılığı bu lab'da EKS. EKS Kubernetes API'sini işletiyor, tek EC2 worker ise uygulama pod'larını çalıştırıyor. ACR yerine ECR image saklıyor. PostgreSQL diski EBS üzerinde ve Kubernetes onu EBS CSI sürücüsü aracılığıyla bağlıyor. Worker üzerindeki pod silinse bile disk ve PVC kaldığında yeni pod veriyi yeniden okuyabiliyor. AWS VPC ve subnet'ler bu kaynakların ağını tanımlıyor. AWS Secrets Manager kullanıcı adı ve şifreyi saklıyor. External Secrets Operator, Pod Identity üzerinden aldığı geçici izinle bu kaydı okuyor ve PostgreSQL'in beklediği Kubernetes Secret'ı üretiyor.
+## Önce büyük resmi gör
 
-**Neyi gösteririm?** EKS node, EBS sürücüsü ve ESO'nun Ready durumları. Daha önce yapılan EBS deneyinde pod yeniden oluşturulduğunda eski dosya okunmuş, ardından test diski temizlenmişti.
+| Ne yaptım? | Hangi sonuçla gösterdim? |
+| --- | --- |
+| AWS altyapısını hazırladım | Terragrunt ile mevcut S3 state kullanıldı. Son EKS planı değişiklik göstermedi. |
+| Uygulamayı dağıttım | Jenkins #4 üç servisi test etti, image’ları ECR’ye gönderdi ve EKS’e dağıttı. |
+| Sipariş yazmayı yetkilendirdim | Girişsiz istek 401, okuma rolündeki kullanıcı 403, yazma rolündeki kullanıcı 201 aldı. |
+| Olay yayınını ve geri dönüşü denedim | #1 Kafka’da ve geri yüklenen DB’de görüldü. #2, Kafka kapalıyken kabul edildi ve sonra yayımlandı. |
 
-## 2 · Terraform ve Terragrunt
+## Sunuma böyle başla
 
-Terraform, hangi AWS kaynaklarının oluşturulacağını ve mevcut kaynakların hangi durumdan hedef duruma gideceğini hesaplıyor. Terraform state kaynakların AWS kimliklerini kaydediyor ve S3'te duruyor. Terragrunt, ayrı network, registry ve EKS dizinleri için Terraform komutlarını ortak bir biçimde çalıştırıyor. Mevcut modül ve state anahtarları kullanılıyor. EKS planındaki yeni kaynaklar sipariş veritabanının S3 yedek alanı ile o alana yazan işin izinleri.
+“Bu projeyi tek bir sipariş üzerinden anlatacağım. Önce uygulamayı AWS’ye nasıl dağıttığımı, sonra kimin sipariş oluşturabildiğini göstereceğim. Son olarak aynı siparişi bir yedekten geri getireceğim.”
 
-**Bana sorarlarsa** “Terragrunt burada Terraform'un yerine geçmedi. Aynı Terraform modüllerini mevcut state üzerinden ortam bazında çalıştırmak için kullanıldı. Planı denetleyerek yanlışlıkla cluster değiştirme riskini azalttım.”
+**Aklında kalması gereken üç sayı**
 
-## 3 · Jenkins ile CI/CD
+**#4** Jenkins çalışması · **#1** yedekten dönen sipariş · **#2** Kafka kesintisindeki sipariş.
 
-Jenkins bu lab'da Mac üzerinde ve localhost'tan erişiliyor. Bir iş Git'ten commit'i alıyor, üç uygulamanın testlerini çalıştırıyor, container image'larını derliyor ve Trivy ile tarıyor. AWS hedefinde x86_64 image ECR'ye Git SHA etiketiyle gönderiliyor. Helm aynı etiketi EKS'te dağıtıyor. Sağlık kontrolü sipariş servisinin PostgreSQL'e bağlı olduğunu doğruluyor.
+<!-- page -->
 
-**Neden Git SHA?** Çalışan image'ı hangi kaynak kod üretti, onu bulabiliyorum. ECR etiketleri değiştirilemez. Aynı commit tekrarlanırsa var olan image yeniden taranıp kullanılıyor. İlk testte Trivy Express bağımlılıklarının güvenlik açıklarını buldu ve pipeline durdu. Express'i güncelledim, ardından testleri yeniden çalıştırdım.
+# 1. Altyapıyı nasıl taşıdım?
 
-## 4 · Keycloak ve sipariş yetkisi
+Azure’daki uygulama kodu ve Helm chart’ları başlangıç noktasıydı. AWS’ye geçerken dört bağımlılığı değiştirdim.
 
-Tarayıcı Keycloak'un giriş sayfasına yönleniyor. Başarılı girişten sonra OpenID Connect akışıyla token alıyor. PKCE, kodu başlatan tarayıcıyla token alışverişini ilişkilendiriyor. Backend imzayı, süreyi, token'ı veren realm'i, hedef uygulamayı ve `order-writer` rolünü kontrol ediyor. Bu nedenle bir hesabın giriş yapabilmesi her işlemi yapabileceği anlamına gelmiyor.
+| Azure’da | AWS’de | Projedeki iş |
+| --- | --- | --- |
+| AKS | EKS | Kubernetes API’si ve pod’ların yerleşimi |
+| ACR | ECR | Container image’larının saklanması |
+| Azure Disk | EBS | PostgreSQL ve Kafka için kalıcı disk |
+| Key Vault | Secrets Manager | PostgreSQL kullanıcı adı ve parolası |
 
-**Deneyin sonucu** Girişsiz sipariş isteği `401`, giriş yapmış okuma rolü `403`, yazma yetkili kullanıcı `201`. Kullanıcı adı ve parola sunum ekranına konmamalı. Keycloak, siparişlerin tutulduğu PostgreSQL sunucusunda ayrı bir veritabanı ve kullanıcı kullanıyor. PostgreSQL pod'u yeniden başladığında ilk denemede eski bir bağlantı giriş işlemini bozdu. Keycloak'a bağlantıyı kullanmadan önce kontrol eden ayarı ve veritabanını da doğrulayan readiness kontrolünü ekledim.
+**EKS ve EC2 arasındaki fark.** EKS, Kubernetes yönetim katmanını sağlıyor. Uygulama container’ları tek EC2 worker’da çalışıyor. VPC ve subnet’ler bu kaynakların ağını belirliyor. Demo için web ve Keycloak servislerine localhost üzerinden port-forward açıyorum.
 
-## 5 · Kafka KRaft ve PostgreSQL
+**Secret nasıl geliyor?** PostgreSQL chart’ı `postgres-credentials` adlı Kubernetes Secret bekliyor. External Secrets Operator, EKS Pod Identity ile geçici AWS kimliği alıyor. Bu kimlik Secrets Manager’daki ilgili kaydı okuyabiliyor. ESO, `username` ve `password` alanlarını Kubernetes Secret’a aktarıyor. Terraform state’inde kaydın adı ve rol tanımı var. Parola değeri Secrets Manager’a ayrı işlemle yazılıyor.
 
-Kullanıcı Servisi kullanıcı bilgisini doğruluyor. Sipariş Servisi, siparişi ve ona ait yayımlanacak olay kaydını aynı PostgreSQL işlemi içinde yazıyor. Arka plandaki yayıncı bekleyen olayı Kafka'daki `orders.created` konusuna gönderiyor. Kafka bağlantısı kesilirse sipariş ve bekleyen olay veritabanında kalıyor. Yayıncı tekrar deniyor. Kafka mesajı taşıyor, PostgreSQL siparişin asıl kaydını tutuyor.
+## Terraform ile Terragrunt arasındaki fark
 
-KRaft, Kafka'nın küme bilgilerini kendi controller yapısıyla yönetiyor. Bu lab'da aynı Kafka süreci broker ve controller görevini üstleniyor. Bu düzen bir node kaybına karşı yüksek erişilebilirlik sağlamıyor. Kafka onayıyla veritabanındaki `published_at` güncellemesi arasında süreç durursa aynı `eventId` yeniden görülebilir. Tüketici olay kimliğiyle tekrarları ayırt edebilir.
+- **Terraform** AWS kaynaklarını tanımlar, var olan altyapıyla karşılaştırır ve bir plan çıkarır. S3’teki state, tanımları AWS’deki mevcut kaynaklarla eşleştirir.
+- **Terragrunt** bu projede `network`, `registry` ve `eks` dizinlerindeki Terraform’u ortak girişle çalıştırıyor. Var olan backend ve state anahtarlarını kullanıyor.
+- Network ve registry planları değişiklik göstermedi. EKS değişikliği yedek kaynaklarını ekledi ve worker’ı sıfırdan bire çıkardı. Son kontrolde EKS planı da boş çıktı.
 
-## 6 · Yedekleme ve felaketten dönüş
+> **Sunum cümlesi** “Terraform kaynakları yönetiyor. Terragrunt ile aynı Terraform komutlarını üç altyapı biriminde, mevcut state’i koruyarak çalıştırdım.”
 
-Pod yeniden oluştuğunda EBS veriyi koruyor. Yedek, disk ya da veritabanı kaybı senaryosu için başka bir saklama alanı sağlıyor. `pg_dump` sipariş veritabanını taşınabilir bir dosyaya çıkarıyor. Kubernetes CronJob zamanlanmış kopyaları özel S3 bucket'a yazıyor. Job'un IAM rolü yalnızca kendi S3 yoluna yazabiliyor. Kayıtlar 14 gün tutuluyor. Geri dönüş denemesinde `pg_restore` ayrı bir PostgreSQL'e yazıyor ve SQL ile beklenen sipariş kimliğini arıyoruz.
+<!-- page -->
 
-**RPO ve RTO** RPO ne kadar veri kaybetmeyi göze alabileceğimizi, RTO hizmeti ne kadar sürede geri getirmeyi hedeflediğimizi anlatır. Günlük başarılı dump yaklaşık bir günlük veri kaybı penceresi bırakır. Küçük lab dump'ının ölçülen geri dönüş süresi, daha büyük üretim veritabanları için tahmin yerine geçmez. Bu senaryo sipariş veritabanı seviyesinde. Keycloak veritabanı ve Kafka logları için kurtarma senaryoları ayrı ele alınır.
+# 2. Commit nasıl EKS’e gidiyor?
 
-## 7 · Sonuçları anlatırken
+Jenkins Mac üzerinde çalışıyor. Bu lab’da build işi Git checkout’tan başlıyor. Üç Node.js servisinin toplam 21 testi çalışıyor. Sonra Jenkins image’ları EKS worker’ın mimarisine uygun olarak derliyor. Trivy, uygulama image’larında düzeltmesi yayımlanmış yüksek ve kritik açıkları kontrol ediyor. Bu aşama başarılı olursa image’lar ECR’ye gidiyor. Helm de aynı Git SHA etiketini kullanarak EKS’e dağıtıyor.
 
-Önce geçmiş Azure çalışmasını göster. Ardından EKS, EBS ve ESO için mevcut kanıtları kullan. Canlı veya kayıtlı demoda aynı ortam içindeki sipariş kimliğini arayüz, Kafka mesajı ve geri yüklenen SQL satırı boyunca izle. Yerel ve AWS doğrulamalarının durumunu ayrı ayrı gösteren [kanıt özeti](evidence/Sonuclar.md) sunumdan önce hızlıca okunabilir.
+**Gösterilecek satırlar** Jenkins #4 → `d9db2eb` → üç image digest’i → `storage: postgres` → `Finished: SUCCESS`.
 
-## Teknik kaynaklar
+İlk tarama Express bağımlılıklarında açık buldu ve çalışmayı durdurdu. Bağımlılıkları güncelledikten sonra sonuç tekrar kontrol edildi. Aynı commit’i çalıştırırsam mevcut immutable image etiketini yeniden yazmak yerine image’ı çekip tarayabiliyorum.
 
-- [EKS üzerinde EBS diskleri](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html)
-- [External Secrets Operator ve EKS Pod Identity](https://external-secrets.io/latest/provider/aws-access/#eks-pod-identity-setup)
-- [Keycloak JavaScript adaptörü](https://www.keycloak.org/securing-apps/javascript-adapter)
+## Kim sipariş oluşturabilir?
+
+Tarayıcı Keycloak ile giriş yapıyor. OpenID Connect oturum açma akışını sağlıyor. PKCE, token alma adımını giriş isteğini başlatan tarayıcıyla ilişkilendiriyor. Web App isteği arkadaki Order Service’e iletiyor. Sipariş yazılırken Order Service token’ın imzasını, kimin verdiğini, hedefini ve süresini kontrol ediyor. Ardından `order-writer` rolünü arıyor.
+
+| Deneme | Sonuç | Nasıl anlatırım? |
+| --- | --- | --- |
+| Oturum açmadan yaz | 401 | Geçerli token yok. |
+| Okuma rolüyle yaz | 403 | Kimlik doğrulandı. Yazma rolü yok. |
+| Yazma rolüyle yaz | 201 | İstek kabul edildi ve sipariş oluşturuldu. |
+
+Keycloak aynı PostgreSQL sunucusunda kendi DB’sini ve kullanıcısını kullanıyor. Veritabanı yeniden başladıktan sonra eski bağlantıyı kullanmaya çalışan Keycloak hata verdi. Bağlantı kontrolünü ve veritabanını da sınayan readiness ayarını ekledim. PostgreSQL’i yeniden oluşturup giriş kontrollerini bir kez daha geçtim.
+
+<!-- page -->
+
+# 3. Kafka durursa veriye ne olur?
+
+User Service kullanıcıyı doğruluyor. Order Service siparişi yazarken aynı PostgreSQL transaction’ına bir **outbox** satırı da ekliyor. Transaction başarılı olunca hem sipariş hem ileride yayımlanacak olay kaydedilmiş oluyor. Order Service içindeki yayıncı bekleyen olayı alıp `orders.created` konusuna gönderiyor. Gönderimden sonra olay yayımlandı olarak işaretleniyor.
+
+**KRaft** Kafka kümesinin metadata’sını controller’larla yönetiyor. Bu laboratuvarda bir süreç hem broker hem controller görevini üstleniyor.
+
+**Kesinti deneyinde olanlar**
+
+1. Kafka’yı durdurdum ve #2 siparişini oluşturdum. API `201` döndü.
+2. PostgreSQL’de olay satırının yayımlanmamış olduğunu gördüm.
+3. Kafka açılınca mesajı okudum. İçinde `orderId=2` vardı.
+
+Kafka mesajı kabul ettikten sonra veritabanındaki “yayımlandı” işareti yazılamadan süreç kesilirse aynı olay tekrar gönderilebilir. Tüketici `eventId` ile tekrarları ayırt edebilir. Bu, tekrar işleme ihtimalini tasarımda hesaba katmak gerektiği anlamına geliyor.
+
+## Disk varken neden yedek aldım?
+
+**EBS** pod yeniden oluştuğunda aynı diski tekrar bağlamaya yarıyor. Prova sırasında PostgreSQL pod’unu yeniden oluşturup #1 siparişini okudum.
+
+**S3 yedeği** ayrı bir kopya. Günlük çalışma için bir CronJob tanımladım. Prova işini elle tetikledim. `pg_dump` sipariş DB’sini dışa aktardı ve iş, Pod Identity ile dump’ı özel yedek alanına yazdı. Nesnede AES256 şifreleme doğrulandı. `pg_restore` ile dump’ı ayrı `demo-dr` ortamına yükledim.
+
+> **Restore sonucu** `Restored rows: 1` · `Verified order: 1` · `Restore elapsed seconds: 11`.
+
+Bu ölçüm indirmeyi, test DB’sini açmayı ve geri yüklemeyi kapsıyor. **RPO** kaybetmeyi göze aldığım veri aralığı, **RTO** hizmeti geri getirme hedefi. Günlük yedek planı başarılı yedeklere bağlı bir hedef verir. 11 saniye bu küçük deneyin ölçümü. Senaryo sipariş DB’siyle sınırlı.
+
+<!-- page -->
+
+# 4. Soru gelirse ne söylerim?
+
+**Neden Jenkins’i cluster içine kurmadın?** Bu lab’da worker kapasitesini uygulamalara ayırmak istedim. Jenkins Mac’te çalışıyor ve Helm üzerinden EKS’e dağıtıyor. #4, yerel Git checkout ile başlatılan AWS çalışması.
+
+**Terragrunt burada gerçekten ne yaptı?** Mevcut üç Terraform biriminin komutlarını ortak biçimde çalıştırdı. S3 backend ve state adresleri korundu. Her planın beklediğim farkı gösterdiğini kontrol edebildim.
+
+**Kafka varsa siparişleri neden PostgreSQL’de tutuyorsun?** PostgreSQL siparişin kalıcı kaydı. Kafka siparişin oluştuğunu başka tüketicilere bildirmek için kullanılıyor. Outbox, kaydı ve gönderilecek bildirimi aynı SQL işleminde tutuyor.
+
+**Kafka tamamen kaybolursa ne olur?** Sipariş DB’de durur. Henüz yayımlanmamış olaylar bekler. Tek broker’ın daha önce sakladığı mesajlar için ayrı kurtarma gerekir. Bir üretim kurulumunda broker çoğaltması ve tüketici tasarımını ele alırdım.
+
+**Bir worker giderse ne olur?** Pod’lar durur. EBS diskleri bir Availability Zone’a bağlıdır. Yeni node farklı zone’da başlarsa diskli pod’lar yerleşemeyebilir. Birden çok zone’da çalışan bir üretim ortamı ve ayrı yedek stratejisi tasarlamak gerekir.
+
+**11 saniye benim RTO’m mu?** Bu, küçük lab yedeğinin bir geri dönüş ölçümü. Üretim hedefi için daha büyük veri, altyapı açılışı, uygulamanın yeniden bağlantısı ve tekrar testleri hesaba katılır.
+
+**En çok ne öğrendin?** “Başarıyı her adımdan önce tanımladım. Deploy için sağlık çıktısı, olay için sipariş kimliği, geri dönüş için ayrı veritabanında bulunan SQL satırı aradım.”
+
+## Bir provada bitir
+
+Açılışı 30 saniye sesli söyle. #4 Jenkins çıktısı, #2 kesinti testi ve #1 restore sırasını karıştırmadan ilerle. Canlı yeni sipariş açarsan, kayıtlı #1 kanıtına geçerken bunu bir cümleyle belirt.
+
+<!-- page -->
+
+# Kanıt dosyaları
+
+| Konu | Bakılacak dosya |
+| --- | --- |
+| Jenkins ve ECR | [Jenkins çalışması](evidence/aws/jenkins-run.txt) |
+| Tarayıcı girişi ve sipariş | [Keycloak ekranı](evidence/aws/01-keycloak.png) · [Sipariş ekranı](evidence/aws/02-order.png) |
+| Yazma yetkisi | [401 / 403 / 201](evidence/aws/auth.txt) |
+| #1 ve #2 Kafka testleri | [#1 olayı](evidence/aws/kafka.json) · [Kesinti sonucu](evidence/aws/kafka-outage.txt) |
+| EBS ve geri yükleme | [Pod sonrası SQL](evidence/aws/post-restart.txt) · [S3 nesnesi](evidence/aws/backup.json) · [Restore](evidence/aws/restore.txt) |
+| PostgreSQL sonrası giriş | [Keycloak tekrar denemesi](evidence/aws/keycloak-pg-recovery.txt) |
+
+Kayıtlı sonuçlar 21 Kasım 2026 AWS provasından. #4, ana deneyler sırasında dağıtılan sürümü gösteriyor. Sonraki #5 Jenkins çalışması, arayüzdeki PostgreSQL açıklamalarını EKS’e dağıttı. Yeni tarayıcı provasında Keycloak üzerinden giriş yapıp aynı #1 kaydını açtım. Azure’daki GitOps, Istio ve gözlemleme çalışmaları önceki proje aşamasına ait.
+
+**Ayrıntılı okumak için**
+
+- [Kubernetes ve AWS depolama](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html)
+- [External Secrets ve Pod Identity](https://external-secrets.io/latest/provider/aws-access/#eks-pod-identity-setup)
+- [Keycloak tarayıcı girişi](https://www.keycloak.org/securing-apps/javascript-adapter)
 - [Kafka KRaft](https://kafka.apache.org/41/operations/kraft/)
 - [PostgreSQL pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html)

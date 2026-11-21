@@ -22,3 +22,8 @@
 - Kafka kapalıyken sipariş 2 için API 201 döndü. Olay PostgreSQL'de bekledi. Broker tekrar açılınca Kafka'da `orderId=2` bulundu. [Kesinti deneyi](aws/kafka-outage.txt)
 - Aynı Git SHA tekrar tarandığında üç mevcut ECR image'ı yeniden çekildi ve tarandı. Immutable etiketlere tekrar yazılmadı.
 - Keycloak bağlantı kontrolü eklendikten sonra PostgreSQL pod'u tekrar oluşturuldu. Yeni oturum açma ve 401/403 kontrolleri tekrar geçti. [Bağlantı geri dönüşü](aws/keycloak-pg-recovery.txt)
+
+## Sunumdan önce son prova
+
+- Jenkins #5 arayüzdeki veri deposu açıklamasını güncelledi ve EKS dağıtımını tamamladı. [Son dağıtım çıktısı](aws/jenkins-rehearsal.txt)
+- Güncellenmiş demo komutu iş yüklerini kontrol etti ve iki port-forward başlattı. Tarayıcıda Keycloak girişi, PostgreSQL etiketi ve geçmiş #1 kaydı doğrulandı. Bu ekranda daha önce açılan #1 ve #2 kayıtları listeleniyor. [Son prova ekranı](aws/04-order-rehearsal.png)

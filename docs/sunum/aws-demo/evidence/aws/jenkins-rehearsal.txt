@@ -1,0 +1,13 @@
+Checking out Revision 8dc1f5fc72ade00462743039563f654145ba2fd2 (refs/remotes/origin/feat/aws-foundation)
+Checking out Revision 8dc1f5fc72ade00462743039563f654145ba2fd2 (refs/remotes/origin/feat/aws-foundation)
+ℹ tests 4
+ℹ pass 4
+ℹ tests 14
+ℹ pass 14
+ℹ tests 3
+ℹ pass 3
+8dc1f5fc72ade00462743039563f654145ba2fd2: digest: sha256:be6b6fd3c31b98691f1881bd6f1a98ffc3434aadbcc016b1eea6cfc1b3a3ea7d size: 856
+8dc1f5fc72ade00462743039563f654145ba2fd2: digest: sha256:52ec55c4ada56ac021af0c3a98fb79cc03f70859385a0f1556d12db772baafef size: 856
+8dc1f5fc72ade00462743039563f654145ba2fd2: digest: sha256:0d7016aadad646a563cfc5dcfc390aca596cf0755b0895d7edaeeae72cf81ec6 size: 856
+{"status":"ready","service":"order-service","storage":"postgres","version":"v1"}
+Finished: SUCCESS

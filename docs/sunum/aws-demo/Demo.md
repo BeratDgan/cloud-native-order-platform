@@ -1,32 +1,34 @@
-# Sunumdan önce ve canlı demo sırasında
+# Sunum provası
 
-1. Sunumu aç. Çevrimdışı anlatım için PDF ve `evidence` klasörünü hazır tut.
-2. Canlı demo için proje kökünde aşağıdaki tek komutu çalıştır. Gerekirse mevcut worker grubunu bire çıkarır ve iki port-forward başlatır. AWS oturumun dolmuşsa önce `aws login --profile cloud-native-lab` komutuyla oturumu yenile.
+## Sunumdan önce
 
-   ```bash
-   bash ops/aws-demo/present.sh
-   ```
-
-3. Terminalde her iki port için `Forwarding from` satırını bekle. Yerel Compose açıkken port çakışırsa yalnızca yerel web-app ve Keycloak'u durdur.
-
-4. `http://localhost:3000` adresinden `demo-writer` ile giriş yap. Parolayı sunum öncesinde Secret'tan kendi terminalinde al. Bunu ekran paylaşımı dışında yap.
+1. [Konuşma kartını](Konusma-Karti.pdf) aç. PowerPoint ve PDF kopyasını yanında tut.
+2. Proje kökünde salt okunur ön kontrolü çalıştır. Worker, secret ve tüm demo iş yükleri hazırsa komut başarılı döner.
 
    ```bash
-   kubectl --context eks-cloud-native-lab -n demo get secret orders-identity -o jsonpath='{.data.DEMO_WRITER_PASSWORD}' | base64 -d
+   bash ops/aws-demo/present.sh --check
    ```
 
-5. Kullanıcı 7 ile bir sipariş ver ve kimliğini not al. Önceden kaydedilen Kafka ve geri dönüş kanıtlarında o prova siparişinin kimliğine işaret et. Yeni bir canlı siparişin kimliği eski yedekteki örnekten farklı olacaktır.
-6. Jenkins ekranında yerelde `http://127.0.0.1:8090/job/order-platform/` adresinden AWS çalışması #4’ü aç. Gerekirse kullanıcı `lab-admin`, parola `.git/jenkins-demo/password` dosyasındadır.
-7. Sunum bittiğinde Ctrl+C ile port-forward işlemlerini kapat. Worker sunuma kadar açık bırakılıyor. PostgreSQL ve Kafka diskleri aynı AWS bölgesinin belirli bir Availability Zone'unda. Worker sıfırlandıktan sonra yeni node farklı bir zone'a gelirse diskli pod'lar Pending kalabilir. Ara verirken worker'ı sıfıra çekmek EC2 maliyetini azaltır. EKS yönetim katmanı ve saklanan EBS/S3 verisi ücret üretmeye devam edebilir.
+3. Canlı gösterim için hazırlık ekran paylaşımından önce yapılır. Gerekirse `aws login --profile cloud-native-lab` ile oturumu yenile. `bash ops/aws-demo/present.sh` iki port-forward’ı açar ve adresler yanıt verdiğinde “Demo hazır” yazar. Şifreyi ayrı, paylaşılmayan terminalde al.
 
-## Yedeği yeniden alıp doğrulamak için
+   ```bash
+   kubectl --context eks-cloud-native-lab -n demo get secret orders-identity -o jsonpath='{.data.DEMO_WRITER_PASSWORD}' | base64 -d; printf '\n'
+   ```
 
-```bash
-job="orders-proof-$(date +%s)"
-kubectl --context eks-cloud-native-lab -n demo create job "$job" --from=cronjob/orders-backup
-kubectl --context eks-cloud-native-lab -n demo wait --for=condition=complete "job/$job" --timeout=180s
-kubectl --context eks-cloud-native-lab -n demo logs "job/$job" -c upload
-bash ops/aws-demo/restore.sh S3_URI SIPARIS_ID
-```
+## Sunum sırasında
 
-Kayıtlı kanıt yeterliyse bu adımlar sunum sırasında gerekmez. Yerel yedek ve EKS kanıtlarının durumları için [sonuçları](evidence/Sonuclar.md) aç.
+1. [Sipariş Masası](http://localhost:3000) üzerinde `demo-writer` ile giriş yap. Kullanıcı 7 ve **Demo Coffee** ile yeni sipariş oluştur. ID’yi oku.
+2. “Şimdi kayıtlı #1 provasına dönüyorum” de. 9. slaytta #1’i tekrar izle. [Kafka mesajı](evidence/aws/kafka.json) ve [restore çıktısı](evidence/aws/restore.txt) aynı siparişe ait.
+3. Jenkins açıksa [#4 çalışmasını](http://127.0.0.1:8090/job/order-platform/4/) açabilirsin. [Jenkins ekran görüntüsü](evidence/aws/03-jenkins.png) ve [konsol özeti](evidence/aws/jenkins-run.txt) çevrimdışı olarak da var. Yedek geri yükleme adımlarını sunum sırasında tekrar çalıştırman gerekmez.
+
+## Bir şey aksarsa
+
+| Durum | Yapılacak |
+| --- | --- |
+| AWS oturumu dolmuş | Sunum öncesi oturumu yenile. Süre kısıtlıysa slayt 9’a geç. |
+| AWS oturumu açık, EKS API erişilemiyor | Cluster erişimi belirli bir çıkış IP’sine bağlı. IP değişikliğini sunum öncesi çöz, sunumda kayıtlı kanıtı aç. |
+| Uygulama Pending | Node’un zone’u ile PostgreSQL/Kafka disklerinin zone’u farklı olabilir. Mevcut kanıtı aç. |
+| 3000 veya 8081 dolu | Önceki port-forward ya da yerel Compose’u kapat. Ardından başlatıcıyı yeniden çalıştır. |
+| Jenkins arayüzü açılmıyor | #4 ekran görüntüsü veya konsol özetini kullan. Jenkins bu lab’da Mac’te çalışıyor. |
+
+Ctrl+C iki port-forward’ı kapatır. Worker ve EKS AWS’de çalışmaya devam eder. EBS disklerinin bağlı olduğu zone nedeniyle canlı sunumdan hemen önce worker’ı sıfırlama.
