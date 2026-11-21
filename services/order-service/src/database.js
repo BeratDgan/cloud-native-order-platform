@@ -58,7 +58,7 @@ function createOrderRepository({ environment = process.env, logger, PoolClass = 
       logger.error("database.pool_error", { message: error.message });
     });
   }
-  return new PostgresOrderRepository(pool);
+  return new PostgresOrderRepository(pool, { outbox: Boolean(environment.KAFKA_BROKER) });
 }
 
 module.exports = { createOrderRepository, postgresConfigFromEnvironment };

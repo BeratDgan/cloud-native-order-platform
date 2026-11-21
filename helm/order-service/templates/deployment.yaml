@@ -36,6 +36,18 @@ spec:
           image: "{{ $.Values.orderService.image.repository }}:{{ .tag }}"
           imagePullPolicy: {{ $.Values.orderService.image.pullPolicy }}
           env:
+            {{- with $.Values.orderService.oidcIssuer }}
+            - name: OIDC_ISSUER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.orderService.oidcJwksUrl }}
+            - name: OIDC_JWKS_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.orderService.kafkaBroker }}
+            - name: KAFKA_BROKER
+              value: {{ . | quote }}
+            {{- end }}
             - name: APP_VERSION
               value: {{ .name | quote }}
             - name: USER_SERVICE_URL

@@ -1,0 +1,77 @@
+{
+  "realm": "orders",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "order-writer"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "orders-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "orders-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "orders-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "demo-writer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Writer",
+      "email": "writer@example.invalid",
+      "realmRoles": [
+        "order-writer"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_WRITER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "demo-reader",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Reader",
+      "email": "reader@example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_READER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

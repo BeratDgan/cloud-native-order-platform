@@ -17,9 +17,10 @@ function mapOrder(row) {
 }
 
 class PostgresOrderRepository {
-  constructor(pool) {
+  constructor(pool, { outbox = false } = {}) {
     this.kind = "postgres";
     this.pool = pool;
+    this.outbox = outbox;
   }
 
   async initialize() {
@@ -36,10 +37,59 @@ class PostgresOrderRepository {
       )
     `);
     await this.pool.query("CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders (created_at DESC)");
+    if (this.outbox) {
+      await this.pool.query(`
+        CREATE TABLE IF NOT EXISTS order_events (
+          order_id BIGINT PRIMARY KEY REFERENCES orders(id),
+          payload JSONB NOT NULL,
+          published_at TIMESTAMPTZ
+        )
+      `);
+    }
+  }
+
+  async transaction(work) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async create(order) {
-    const result = await this.pool.query(`
+    if (!this.outbox) return this.insertOrder(this.pool, order);
+
+    return this.transaction(async (client) => {
+      const stored = await this.insertOrder(client, order);
+      await client.query("INSERT INTO order_events (order_id, payload) VALUES ($1, $2)", [
+        stored.id, { type: "order.created", eventId: `order.created:${stored.id}`, orderId: stored.id, createdAt: stored.createdAt }
+      ]);
+      return stored;
+    });
+  }
+
+  async publishNextOrder(publish) {
+    return this.transaction(async (client) => {
+      const { rows } = await client.query(`
+        SELECT order_id, payload FROM order_events
+        WHERE published_at IS NULL ORDER BY order_id LIMIT 1 FOR UPDATE SKIP LOCKED
+      `);
+      if (!rows.length) return false;
+      await publish(rows[0].payload);
+      await client.query("UPDATE order_events SET published_at = now() WHERE order_id = $1", [rows[0].order_id]);
+      return true;
+    });
+  }
+
+  async insertOrder(client, order) {
+    const result = await client.query(`
       INSERT INTO orders (product, quantity, status, user_data, version, served_by, created_at)
       VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING id, product, quantity, status, user_data, version, served_by, created_at

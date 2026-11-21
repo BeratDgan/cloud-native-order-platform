@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  selector:
+    app: keycloak
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: keycloak}
+  template:
+    metadata:
+      labels: {app: keycloak}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.6.3
+          args: [start, --import-realm]
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef: {name: orders-identity}
+          env:
+            - {name: KC_DB, value: postgres}
+            - {name: KC_DB_URL, value: "jdbc:postgresql://postgresql:5432/keycloak"}
+            - {name: KC_DB_USERNAME, value: keycloak}
+            - {name: KC_DB_POOL_MAX_SIZE, value: "8"}
+            - {name: KC_HTTP_ENABLED, value: "true"}
+            - {name: KC_HOSTNAME, value: "http://localhost:8081"}
+            - {name: KC_CACHE, value: local}
+            - {name: JAVA_OPTS_KC_HEAP, value: "-Xms128m -Xmx512m"}
+          readinessProbe:
+            httpGet: {path: /realms/orders/.well-known/openid-configuration, port: 8080}
+            failureThreshold: 4
+          startupProbe:
+            httpGet: {path: /realms/orders/.well-known/openid-configuration, port: 8080}
+            periodSeconds: 5
+            failureThreshold: 48
+          resources:
+            requests: {cpu: 150m, memory: 512Mi}
+            limits: {memory: 1024Mi}
+          volumeMounts:
+            - {name: realm, mountPath: /opt/keycloak/data/import, readOnly: true}
+      volumes:
+        - name: realm
+          configMap: {name: orders-realm}

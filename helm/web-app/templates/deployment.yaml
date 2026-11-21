@@ -98,6 +98,10 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 10
           env:
+            {{- with .Values.webApp.oidcBrowserUrl }}
+            - name: OIDC_BROWSER_URL
+              value: {{ . | quote }}
+            {{- end }}
             - name: ORDER_SERVICE_URL
               value: {{ .Values.webApp.orderServiceUrl | quote }}
             - name: CANARY_TEST_FAILURE

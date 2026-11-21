@@ -37,6 +37,7 @@ function createOrderServiceApp({
   userServiceUrl = "http://user-service:8080",
   repository = new InMemoryOrderRepository(),
   fetchImpl = global.fetch,
+  authorizeOrderWrite = (_request, _response, next) => next(),
   logger = silentLogger
 } = {}) {
   const app = express();
@@ -108,7 +109,7 @@ function createOrderServiceApp({
     response.json({ items: orders, count: orders.length, storage: storageKind, version: appVersion });
   }));
 
-  app.post("/orders", asyncRoute(async (request, response) => {
+  app.post("/orders", authorizeOrderWrite, asyncRoute(async (request, response) => {
     const { errors, value } = validateOrder(request.body);
     if (errors.length > 0) {
       return response.status(400).json({

@@ -1,0 +1,64 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: orders-backup
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: orders-backup
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          serviceAccountName: orders-backup
+          restartPolicy: Never
+          volumes:
+            - name: backup
+              emptyDir: {}
+          initContainers:
+            - name: dump
+              image: postgres:18-alpine
+              command: [sh, -ec]
+              args:
+                - |
+                  pg_dump -h postgresql -U "$PGUSER" -d orders -Fc -f /backup/orders.dump
+                  pg_restore -l /backup/orders.dump >/dev/null
+              env:
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef: {name: postgres-credentials, key: username}
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: {name: postgres-credentials, key: password}
+              volumeMounts:
+                - {name: backup, mountPath: /backup}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+          containers:
+            - name: upload
+              image: public.ecr.aws/aws-cli/aws-cli:2.27.49
+              command: [sh, -ec]
+              args:
+                - |
+                  uri="s3://$BACKUP_BUCKET/orders/$(date -u +%Y%m%dT%H%M%SZ)-$JOB_POD_UID.dump"
+                  aws s3 cp /backup/orders.dump "$uri" --only-show-errors
+                  printf '%s\n' "$uri"
+              env:
+                - {name: AWS_REGION, value: eu-north-1}
+                - {name: BACKUP_BUCKET, value: BACKUP_BUCKET_PLACEHOLDER}
+                - name: JOB_POD_UID
+                  valueFrom:
+                    fieldRef: {fieldPath: metadata.uid}
+              volumeMounts:
+                - {name: backup, mountPath: /backup, readOnly: true}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}

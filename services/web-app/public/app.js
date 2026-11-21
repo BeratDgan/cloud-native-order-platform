@@ -28,8 +28,15 @@ const state = {
   toastTimer: null
 };
 
+let identity;
+
 async function fetchJson(url, options = {}) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(6000) });
+  const headers = new Headers(options.headers);
+  if (identity?.authenticated && url.startsWith("/api/")) {
+    await identity.updateToken(20);
+    headers.set("Authorization", `Bearer ${identity.token}`);
+  }
+  const response = await fetch(url, { ...options, headers, signal: AbortSignal.timeout(6000) });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detail = Array.isArray(body.details) ? ` ${body.details.join(" ")}` : "";
@@ -237,6 +244,15 @@ elements.resetCounts.addEventListener("click", () => {
   showToast("Sürüm sayaçları sıfırlandı.");
 });
 
-renderVersionCounts();
-checkService();
-loadOrders();
+async function initialize() {
+  const { body } = await fetchJson("/auth-config");
+  if (body.oidc) {
+    const { default: Keycloak } = await import("/vendor/keycloak.js");
+    identity = new Keycloak(body.oidc);
+    await identity.init({ onLoad: "login-required", pkceMethod: "S256", checkLoginIframe: false });
+  }
+  renderVersionCounts();
+  checkService();
+  loadOrders();
+}
+initialize().catch(() => showToast("Oturum başlatılamadı.", "error"));

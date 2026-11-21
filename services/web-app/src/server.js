@@ -27,8 +27,9 @@ async function readRequestBody(request) {
   return chunks.length ? Buffer.concat(chunks) : undefined;
 }
 
-function setSecurityHeaders(response) {
-  response.setHeader("content-security-policy", "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+function setSecurityHeaders(response, oidc) {
+  const identityOrigin = oidc ? ` ${new URL(oidc.url).origin}` : "";
+  response.setHeader("content-security-policy", `default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'${identityOrigin}; frame-src 'self'${identityOrigin}; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'${identityOrigin}`);
   response.setHeader("referrer-policy", "no-referrer");
   response.setHeader("x-content-type-options", "nosniff");
   response.setHeader("x-frame-options", "DENY");
@@ -37,14 +38,19 @@ function setSecurityHeaders(response) {
 async function proxyApi(request, response, targetBaseUrl, pathname) {
   try {
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await readRequestBody(request);
-    const target = new URL(pathname.replace(/^\/api/, "") || "/", targetBaseUrl);
+    const target = new URL(targetBaseUrl);
+    const parsedPath = new URL(`http://web-app.local${pathname.replace(/^\/api/, "") || "/"}`);
+    target.pathname = parsedPath.pathname;
+    target.search = parsedPath.search;
     const upstream = await fetch(target, {
       method: request.method,
       headers: {
+        ...(request.headers.authorization ? { authorization: request.headers.authorization } : {}),
         accept: request.headers.accept || "application/json",
         ...(request.headers["content-type"] ? { "content-type": request.headers["content-type"] } : {}),
         ...(request.headers["x-request-id"] ? { "x-request-id": request.headers["x-request-id"] } : {})
       },
+      redirect: "manual",
       body,
       signal: AbortSignal.timeout(5000)
     });
@@ -100,10 +106,19 @@ function createWebServer({
   publicDir = path.join(__dirname, "..", "public"),
   canaryTestFailure = process.env.CANARY_TEST_FAILURE === "true"
 } = {}) {
+  const oidc = process.env.OIDC_BROWSER_URL ? { url: process.env.OIDC_BROWSER_URL, realm: "orders", clientId: "orders-web" } : null;
   return http.createServer(async (request, response) => {
-    setSecurityHeaders(response);
+    setSecurityHeaders(response, oidc);
     const url = new URL(request.url, "http://web-app.local");
 
+    if (url.pathname === "/auth-config") {
+      sendJson(response, 200, { oidc });
+      return;
+    }
+    if (oidc && ["/vendor/keycloak.js", "/vendor/deprecations.js"].includes(url.pathname)) {
+      await serveStatic(response, path.dirname(require.resolve("keycloak-js")), url.pathname.replace("/vendor", ""));
+      return;
+    }
     if (url.pathname === "/healthz") {
       sendJson(response, 200, { status: "ok", service: "web-app" });
       return;

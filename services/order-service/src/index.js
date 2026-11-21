@@ -1,3 +1,5 @@
+const { orderWriteAccess } = require("./order-auth");
+const { startOrderPublisher } = require("./order-events");
 const { createOrderServiceApp } = require("./app");
 const { createOrderRepository } = require("./database");
 const { createJsonLogger } = require("./logger");
@@ -22,7 +24,9 @@ async function start() {
     throw error;
   }
 
-  const app = createOrderServiceApp({ appVersion, userServiceUrl, repository, logger });
+  const authorizeOrderWrite = orderWriteAccess({ issuer: process.env.OIDC_ISSUER, jwksUrl: process.env.OIDC_JWKS_URL });
+  const stopPublisher = startOrderPublisher({ repository, broker: process.env.KAFKA_BROKER, logger });
+  const app = createOrderServiceApp({ appVersion, userServiceUrl, repository, logger, authorizeOrderWrite });
   const server = app.listen(port, "0.0.0.0", () => {
     logger.info("server.started", { port, version: appVersion, storage: repository.kind });
   });
@@ -35,6 +39,7 @@ async function start() {
 
     try {
       await closeServer(server);
+      await stopPublisher();
       await repository.close?.();
       logger.info("server.stopped", { signal, version: appVersion });
     } catch (error) {

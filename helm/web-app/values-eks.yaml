@@ -1,0 +1,4 @@
+webApp:
+  imagePullSecrets: []
+  replicaCount: 1
+  oidcBrowserUrl: http://localhost:8081
