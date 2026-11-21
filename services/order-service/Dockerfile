@@ -5,7 +5,7 @@ ARG APP_VERSION=v1
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+COPY --chmod=0644 package.json package-lock.json ./
 RUN npm ci --omit=dev \
     && npm cache clean --force \
     && rm -rf /usr/local/lib/node_modules/npm \
