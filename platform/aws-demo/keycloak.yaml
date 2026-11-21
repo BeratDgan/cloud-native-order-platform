@@ -29,6 +29,7 @@ spec:
           args: [start, --import-realm]
           ports:
             - containerPort: 8080
+            - containerPort: 9000
           envFrom:
             - secretRef: {name: orders-identity}
           env:
@@ -36,15 +37,18 @@ spec:
             - {name: KC_DB_URL, value: "jdbc:postgresql://postgresql:5432/keycloak"}
             - {name: KC_DB_USERNAME, value: keycloak}
             - {name: KC_DB_POOL_MAX_SIZE, value: "8"}
+            - {name: QUARKUS_DATASOURCE_JDBC_VALIDATE_ON_BORROW, value: "true"}
+            - {name: KC_HEALTH_ENABLED, value: "true"}
+            - {name: KC_METRICS_ENABLED, value: "true"}
             - {name: KC_HTTP_ENABLED, value: "true"}
             - {name: KC_HOSTNAME, value: "http://localhost:8081"}
             - {name: KC_CACHE, value: local}
             - {name: JAVA_OPTS_KC_HEAP, value: "-Xms128m -Xmx512m"}
           readinessProbe:
-            httpGet: {path: /realms/orders/.well-known/openid-configuration, port: 8080}
+            httpGet: {path: /health/ready, port: 9000}
             failureThreshold: 4
           startupProbe:
-            httpGet: {path: /realms/orders/.well-known/openid-configuration, port: 8080}
+            httpGet: {path: /health/ready, port: 9000}
             periodSeconds: 5
             failureThreshold: 48
           resources:
