@@ -1,0 +1,16 @@
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/keycloak           1/1     1            1           3m44s
+deployment.apps/order-service-v1   1/1     1            1           96s
+deployment.apps/user-service       1/1     1            1           4m2s
+deployment.apps/web-app            1/1     1            1           90s
+
+NAME                          READY   AGE
+statefulset.apps/kafka        1/1     3m45s
+statefulset.apps/postgresql   1/1     4m17s
+
+NAME                                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS     VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-kafka-0                   Bound    pvc-35bf6b36-ea11-4670-bf71-563d675b6724   2Gi        RWO            orders-ebs-gp3   <unset>                 3m45s
+persistentvolumeclaim/postgresql-data-postgresql-0   Bound    pvc-dcc35dfb-a69b-4230-a00f-7b76180b2524   1Gi        RWO            orders-ebs-gp3   <unset>                 4m16s
+
+NAME                          SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/orders-backup   0 2 * * *   Etc/UTC    False     0        <none>          2m41s

@@ -1,0 +1,11 @@
+statefulset.apps/kafka scaled
+pod/kafka-0 condition met
+Anonymous write: 401
+Authenticated reader write: 403
+Writer created order 2 (201)
+Order 2 was accepted while Kafka was offline. Event was pending in PostgreSQL.
+statefulset.apps/kafka scaled
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+Processed a total of 2 messages
+Verified Kafka event for order 2 after broker resumed.

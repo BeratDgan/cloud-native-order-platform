@@ -1,0 +1,7 @@
+namespace/demo-dr created
+secret/restore-postgres created
+pod/orders-restore created
+pod/orders-restore condition met
+Restored rows: 1
+Verified order: 1
+Restore elapsed seconds: 11
