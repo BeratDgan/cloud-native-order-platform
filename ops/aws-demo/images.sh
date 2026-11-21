@@ -24,7 +24,7 @@ for service in user-service order-service web-app; do
   if [[ "$mode" == aws ]]; then
     existing=$("${aws_cli[@]}" ecr batch-get-image --repository-name "$service" --image-ids "imageTag=$sha" --query 'images[0].imageId.imageDigest' --output text)
     if [[ "$existing" != None && -n "$existing" ]]; then
-      docker pull "$image"
+      docker pull --platform "$platform" "$image"
       trivy image --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 "$image"
       continue
     fi
