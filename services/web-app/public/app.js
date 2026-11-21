@@ -141,7 +141,7 @@ async function loadOrders({ announce = false } = {}) {
     const { body } = await fetchJson("/api/orders");
     renderOrders(body.items || []);
     elements.orderCount.textContent = String(body.count ?? 0);
-    elements.storageReadout.textContent = body.storage === "memory" ? "Bellek" : body.storage || "—";
+    elements.storageReadout.textContent = ({ memory: "Bellek", postgres: "PostgreSQL" })[body.storage] || body.storage || "—";
     elements.lastVersion.textContent = body.version || elements.lastVersion.textContent;
     if (state.pendingOrderId) {
       const insertedRow = elements.ordersBody.querySelector(`[data-order-id="${CSS.escape(state.pendingOrderId)}"]`);

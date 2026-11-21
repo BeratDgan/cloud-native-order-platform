@@ -31,10 +31,10 @@
       <section class="intro" aria-labelledby="page-title">
         <div>
           <h1 id="page-title">Sipariş akışını<br />canlı çalıştır.</h1>
-          <p>Yeni sipariş oluştur, servis zincirinden geçen cevabı gör ve Istio trafiğinin hangi order-service sürümüne ulaştığını gerçek isteklerle izle.</p>
+          <p>Sipariş oluştur, kaydı listede bul ve isteği hangi servis sürümünün yanıtladığını gör.</p>
         </div>
         <dl class="system-readout" aria-label="Uygulama bilgileri">
-          <div><dt>Veri deposu</dt><dd id="storage-readout">Bellek</dd></div>
+          <div><dt>Veri deposu</dt><dd id="storage-readout">—</dd></div>
           <div><dt>Kuyruk</dt><dd id="order-count">—</dd></div>
           <div><dt>Son sürüm</dt><dd id="last-version">—</dd></div>
         </dl>
@@ -76,7 +76,7 @@
           <div class="section-title queue-heading">
             <div>
               <h2 id="queue-title">Canlı sipariş kuyruğu</h2>
-              <span>Geçici olarak bellek içinde tutulur</span>
+              <span>Sipariş servisinden alınan son kayıtlar</span>
             </div>
             <button class="quiet-action" id="refresh-orders" type="button">Kuyruğu yenile</button>
           </div>
@@ -104,7 +104,7 @@
       <section class="traffic-lab" aria-labelledby="traffic-title">
         <div class="traffic-copy">
           <h2 id="traffic-title">Trafik laboratuvarı</h2>
-          <p>Aynı sipariş kimliğiyle tekrar tekrar istek gönder. Istio aktifken cevaplar v1 ve v2 arasında tanımladığın ağırlıklara göre dağılır.</p>
+          <p>Aynı sipariş kimliğiyle yeniden istek gönder ve yanıt veren servis sürümünü karşılaştır.</p>
           <form id="probe-form" class="probe-form">
             <label for="probe-id">Örnek sipariş kimliği</label>
             <div>
@@ -141,6 +141,6 @@
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-    <script src="/app.js?v=3" defer></script>
+    <script src="/app.js?v=4" defer></script>
   </body>
 </html>
