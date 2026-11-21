@@ -8,7 +8,7 @@
     "test:watch": "node --test --watch"
   },
   "dependencies": {
-    "express": "4.22.2",
+    "express": "5.3.0",
     "jose": "6.2.18",
     "kafkajs": "2.2.4",
     "pg": "8.23.0"
