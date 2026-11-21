@@ -1,0 +1,6 @@
+pod/postgresql-0 condition met
+pod/postgresql-0 condition met
+deployment "keycloak" successfully rolled out
+Anonymous write: 401
+Authenticated reader write: 403
+Writer login succeeded

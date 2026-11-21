@@ -21,3 +21,4 @@
 - Kubernetes Job'u sipariş dump'ını S3'e kaydetti. Nesnenin AES256 şifrelemesi AWS'de doğrulandı. Yedeği ayrı `demo-dr` ortamında yükleyip aynı siparişi buldum. İndirme, yeni test PostgreSQL'inin açılması ve geri yüklemeyi içeren süre 11 saniyeydi. [S3 nesne bilgisi](aws/backup.json) · [Geri dönüş çıktısı](aws/restore.txt)
 - Kafka kapalıyken sipariş 2 için API 201 döndü. Olay PostgreSQL'de bekledi. Broker tekrar açılınca Kafka'da `orderId=2` bulundu. [Kesinti deneyi](aws/kafka-outage.txt)
 - Aynı Git SHA tekrar tarandığında üç mevcut ECR image'ı yeniden çekildi ve tarandı. Immutable etiketlere tekrar yazılmadı.
+- Keycloak bağlantı kontrolü eklendikten sonra PostgreSQL pod'u tekrar oluşturuldu. Yeni oturum açma ve 401/403 kontrolleri tekrar geçti. [Bağlantı geri dönüşü](aws/keycloak-pg-recovery.txt)
