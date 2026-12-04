@@ -62,7 +62,7 @@ load_pid=$!
 trap 'kill "$load_pid" "$pf_pid" 2>/dev/null || true' EXIT
 for ((i=0; i<90; i++)); do
   read -r phase stable current < <("${kc[@]}" -n demo get rollout web-app \
-    -o jsonpath='{.status.phase} {.status.stableRS} {.status.currentPodHash}')
+    -o jsonpath='{.status.phase} {.status.stableRS} {.status.currentPodHash}{"\n"}')
   [[ "$phase" == Degraded ]] && break
   # Healthy tek başına yetmez: controller yeni spec'i görmeden önce de Healthy'dir.
   [[ "$phase" == Healthy && "$stable" == "$current" && $i -gt 2 ]] && break
