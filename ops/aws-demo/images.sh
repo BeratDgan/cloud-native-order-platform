@@ -38,5 +38,13 @@ for service in user-service order-service web-app; do
   fi
   docker build --platform "$platform" --tag "$image" "services/$service"
   trivy image "${trivy_args[@]}" "$image"
-  if [[ "$mode" == aws ]]; then docker push "$image"; fi
+  if [[ "$mode" == aws ]]; then
+    # Yavaş/kopan bağlantıda push yarıda kalabiliyor; katmanlar kaldığı yerden devam eder.
+    for attempt in 1 2 3; do
+      docker push "$image" && break
+      [[ $attempt == 3 ]] && exit 1
+      echo "Push başarısız, yeniden deneniyor ($attempt/3)" >&2
+      sleep 10
+    done
+  fi
 done
