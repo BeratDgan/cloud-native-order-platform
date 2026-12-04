@@ -58,6 +58,13 @@ if [[ "$mode" == --check ]]; then
 fi
 
 pids=()
+alive() { local pid; for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null || return 1; done; }
+for port in 3000 8081 8080 3001 9090 9093; do
+  if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "$port portu kullanımda. Önceki port-forward'ı kapat: lsof -nP -iTCP:$port -sTCP:LISTEN" >&2
+    exit 1
+  fi
+done
 forward() { "${kc[@]}" -n "$1" port-forward "$2" "$3" >/dev/null & pids+=($!); }
 forward istio-system svc/istio-ingressgateway 3000:80
 forward demo svc/keycloak 8081:8080
@@ -70,6 +77,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 for ((attempt=0; attempt<30; attempt++)); do
+  alive || { echo "Bir port-forward başlatılamadı." >&2; exit 1; }
   if curl --noproxy '*' -fsS --max-time 2 http://localhost:3000/healthz >/dev/null 2>&1 &&
      curl --noproxy '*' -fsS --max-time 2 http://localhost:8081/realms/orders/.well-known/openid-configuration >/dev/null 2>&1; then
     cat <<'MSG'
@@ -81,7 +89,7 @@ Demo hazır (Ctrl+C hepsini kapatır):
   Prometheus      http://localhost:9090
   Alertmanager    http://localhost:9093
 MSG
-    while kill -0 "${pids[@]}" 2>/dev/null; do sleep 2; done
+    while alive; do sleep 2; done
     echo "Port-forward bağlantılarından biri kapandı." >&2
     exit 1
   fi
