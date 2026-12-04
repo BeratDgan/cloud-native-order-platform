@@ -50,11 +50,25 @@ done
 "${kc[@]}" -n demo rollout status deployment/order-service-v2 --timeout=5m
 
 # web-app bir Argo Rollout: canary adımları ve Prometheus analizi bitene kadar bekle.
+# Analiz Istio'nun 5xx oranına bakar; trafik yoksa oran 0 görünür. Bu yüzden
+# beklerken gateway üzerinden sentetik istek gönder: stable 200, hatalı canary 503.
+"${kc[@]}" -n istio-system port-forward svc/istio-ingressgateway 18099:80 >/dev/null 2>&1 &
+pf_pid=$!
+( while kill -0 "$pf_pid" 2>/dev/null; do
+    curl -s -o /dev/null --max-time 2 http://127.0.0.1:18099/rollout-test/fail || true
+    sleep 0.2
+  done ) &
+load_pid=$!
+trap 'kill "$load_pid" "$pf_pid" 2>/dev/null || true' EXIT
 for ((i=0; i<90; i++)); do
-  phase=$("${kc[@]}" -n demo get rollout web-app -o jsonpath='{.status.phase}')
-  [[ "$phase" == Healthy || "$phase" == Degraded ]] && break
+  read -r phase stable current < <("${kc[@]}" -n demo get rollout web-app \
+    -o jsonpath='{.status.phase} {.status.stableRS} {.status.currentPodHash}')
+  [[ "$phase" == Degraded ]] && break
+  # Healthy tek başına yetmez: controller yeni spec'i görmeden önce de Healthy'dir.
+  [[ "$phase" == Healthy && "$stable" == "$current" && $i -gt 2 ]] && break
   sleep 5
 done
+kill "$load_pid" "$pf_pid" 2>/dev/null || true
 echo "web-app rollout: $phase"
 if [[ "$phase" != Healthy ]]; then
   "${kc[@]}" -n demo get rollout web-app -o jsonpath='{.status.message}{"\n"}'
