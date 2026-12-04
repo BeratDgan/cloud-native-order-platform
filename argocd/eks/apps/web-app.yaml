@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web-app
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: eks-lab
+  source:
+    repoURL: https://github.com/BeratDgan/cloud-native-order-platform.git
+    targetRevision: feat/eks-platform
+    path: helm/web-app
+    helm:
+      releaseName: web-app
+      valueFiles:
+        - values-eks.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo
+  # Rollout'un replica sayısını HPA yönetir.
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Rollout
+      name: web-app
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true

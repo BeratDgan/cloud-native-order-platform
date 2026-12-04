@@ -1,2 +1,11 @@
 userService:
   imagePullSecrets: []
+  image:
+    repository: 114989776093.dkr.ecr.eu-north-1.amazonaws.com/user-service
+    tag: 8dc1f5fc72ade00462743039563f654145ba2fd2
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+  vpa:
+    enabled: true

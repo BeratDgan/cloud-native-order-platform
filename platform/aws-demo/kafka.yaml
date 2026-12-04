@@ -7,7 +7,7 @@ spec:
   selector:
     app: kafka
   ports:
-    - name: client
+    - name: tcp-client
       port: 9092
 ---
 apiVersion: apps/v1

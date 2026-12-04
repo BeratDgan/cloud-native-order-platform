@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: eks-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  project: eks-lab
+  source:
+    repoURL: https://github.com/BeratDgan/cloud-native-order-platform.git
+    targetRevision: feat/eks-platform
+    path: gitops/eks-platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo
+  # Canary sırasında Argo Rollouts web-app ağırlıklarını değiştirir.
+  ignoreDifferences:
+    - group: networking.istio.io
+      kind: VirtualService
+      name: platform-ingress
+      jsonPointers:
+        - /spec/http/1/route/0/weight
+        - /spec/http/1/route/1/weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true

@@ -1,0 +1,27 @@
+# Argo CD 'eks-runtime' uygulaması bu dizini Kustomize ile uygular.
+# compose.yaml yerel Docker Compose içindir, buraya dahil değildir.
+# Keycloak'ın orders-identity Secret'ı ve Keycloak veritabanı Git'te değil;
+# ops/aws-demo/runtime.sh bir kez hazırlar.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: demo
+resources:
+  - storageclass.yaml
+  - kafka.yaml
+  - keycloak.yaml
+  - backup.yaml
+configMapGenerator:
+  - name: orders-realm
+    files:
+      - orders-realm.json
+    options:
+      disableNameSuffixHash: true
+patches:
+  # Terraform çıktısı: orders_backup_bucket
+  - target:
+      kind: CronJob
+      name: orders-backup
+    patch: |-
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/1/value
+        value: cloud-native-lab-orders-backups-114989776093

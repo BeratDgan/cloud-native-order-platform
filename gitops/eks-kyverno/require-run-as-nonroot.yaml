@@ -1,0 +1,71 @@
+# Aynı kural iki modda:
+#  - kyverno-demo: Deny  -> root pod kabul aşamasında reddedilir (canlı demo).
+#  - demo:         Audit -> çalışan sistemi bozmadan PolicyReport üretir.
+# istio-init, sidecar trafiğini yönlendirmek için NET_ADMIN ile root çalışır;
+# platformun yönettiği bu container'ı Audit raporundan ayrı tutuyoruz.
+apiVersion: policies.kyverno.io/v1
+kind: NamespacedValidatingPolicy
+metadata:
+  name: require-run-as-nonroot
+  namespace: kyverno-demo
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?runAsNonRoot.orValue(
+            object.spec.?securityContext.?runAsNonRoot.orValue(false)) == true
+          && c.?securityContext.?runAsUser.orValue(
+            object.spec.?securityContext.?runAsUser.orValue(1)) != 0)
+      message: >-
+        Root container reddedildi: tum container'lar runAsNonRoot=true
+        kullanmali ve etkin runAsUser degeri 0 olmamali.
+---
+apiVersion: policies.kyverno.io/v1
+kind: NamespacedValidatingPolicy
+metadata:
+  name: require-run-as-nonroot
+  namespace: demo
+spec:
+  validationActions: [Audit]
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: containers
+      expression: >-
+        (object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([]))
+        .filter(c, c.name != 'istio-init')
+  validations:
+    - expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?runAsNonRoot.orValue(
+            object.spec.?securityContext.?runAsNonRoot.orValue(false)) == true
+          && c.?securityContext.?runAsUser.orValue(
+            object.spec.?securityContext.?runAsUser.orValue(1)) != 0)
+      message: >-
+        Root olarak calisabilecek container bulundu: runAsNonRoot=true ve
+        runAsUser!=0 bekleniyor.

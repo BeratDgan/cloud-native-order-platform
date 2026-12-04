@@ -18,6 +18,12 @@ spec:
       backoffLimit: 1
       activeDeadlineSeconds: 600
       template:
+        metadata:
+          labels:
+            app: orders-backup
+          annotations:
+            # Pod Identity kimlik uç noktası sidecar'dan geçmeden çağrılır.
+            traffic.sidecar.istio.io/excludeOutboundIPRanges: 169.254.170.23/32
         spec:
           serviceAccountName: orders-backup
           restartPolicy: Never

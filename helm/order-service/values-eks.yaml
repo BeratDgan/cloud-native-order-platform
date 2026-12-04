@@ -1,5 +1,21 @@
+# v1 ve v2 aynı image'dan çalışır, APP_VERSION ile ayrılır. Istio 80/20 böler.
 orderService:
   imagePullSecrets: []
+  image:
+    repository: 114989776093.dkr.ecr.eu-north-1.amazonaws.com/order-service
+  versions:
+    - name: v1
+      tag: 8dc1f5fc72ade00462743039563f654145ba2fd2
+      replicaCount: 1
+    - name: v2
+      tag: 8dc1f5fc72ade00462743039563f654145ba2fd2
+      replicaCount: 1
   kafkaBroker: kafka:9092
   oidcIssuer: http://localhost:8081/realms/orders
   oidcJwksUrl: http://keycloak:8080/realms/orders/protocol/openid-connect/certs
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+  vpa:
+    enabled: true

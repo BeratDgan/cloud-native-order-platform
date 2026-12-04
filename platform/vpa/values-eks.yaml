@@ -1,0 +1,11 @@
+# Yalnızca recommender: öneri üretir, pod'ları yeniden başlatmaz (updateMode: Off).
+# HPA replica sayısını, VPA pod başına kaynağı önerir; aynı alanı iki controller yönetmez.
+recommender:
+  enabled: true
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {memory: 256Mi}
+updater:
+  enabled: false
+admissionController:
+  enabled: false

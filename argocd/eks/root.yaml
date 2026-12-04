@@ -1,0 +1,20 @@
+# App-of-apps: argocd/eks/apps altındaki her Application bu kökten doğar.
+# Sync wave sırası: Istio ve CRD sahibi chart'lar -> politika/mesh kuralları -> uygulamalar.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: eks-root
+  namespace: argocd
+spec:
+  project: eks-lab
+  source:
+    repoURL: https://github.com/BeratDgan/cloud-native-order-platform.git
+    targetRevision: feat/eks-platform
+    path: argocd/eks/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

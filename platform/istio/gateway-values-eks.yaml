@@ -1,0 +1,12 @@
+# Free plan: LoadBalancer (NLB/CLB) açmıyoruz. Gateway ClusterIP kalır,
+# tarayıcı erişimi port-forward ile olur (ops/aws-demo/present.sh).
+service:
+  type: ClusterIP
+labels:
+  istio: ingressgateway
+autoscaling:
+  enabled: false
+replicaCount: 1
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 256Mi}

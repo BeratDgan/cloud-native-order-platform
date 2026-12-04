@@ -1,4 +1,20 @@
+# EKS lab değerleri. image.tag ve rollout.revision Jenkins tarafından güncellenir
+# (ops/aws-demo/gitops-release.sh); Argo CD bu dosyadaki değişikliği EKS'e uygular.
 webApp:
   imagePullSecrets: []
   replicaCount: 1
   oidcBrowserUrl: http://localhost:8081
+  image:
+    repository: 114989776093.dkr.ecr.eu-north-1.amazonaws.com/web-app
+    tag: 8dc1f5fc72ade00462743039563f654145ba2fd2
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+  vpa:
+    enabled: true
+  rollout:
+    enabled: true
+    revision: 8dc1f5fc72ade00462743039563f654145ba2fd2
+    # true yapılırsa yeni sürüm /healthz'de 503 döner; analiz canary'yi durdurur.
+    simulateFailure: false
