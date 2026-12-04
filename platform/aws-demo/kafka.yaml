@@ -28,6 +28,10 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: kafka
           image: apache/kafka:4.1.1

@@ -65,7 +65,10 @@ if [[ "$phase" != Healthy ]]; then
   exit 1
 fi
 
-"${kc[@]}" -n demo exec deploy/order-service-v1 -c order-service -- node -e '
+# NetworkPolicy order-service'e yalnızca web-app ve gateway'den izin verir;
+# kontrol de gerçek istemci olan web-app pod'undan yapılır.
+web_pod=$("${kc[@]}" -n demo get pod -l app=web-app --field-selector=status.phase=Running -o name | head -1)
+"${kc[@]}" -n demo exec "$web_pod" -c web-app -- node -e '
   fetch("http://order-service:8080/readyz").then(async (r) => {
     const body = await r.json();
     if (!r.ok || body.storage !== "postgres") throw new Error("PostgreSQL readiness check failed");

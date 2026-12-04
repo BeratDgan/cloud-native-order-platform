@@ -17,11 +17,22 @@ configMapGenerator:
     options:
       disableNameSuffixHash: true
 patches:
-  # Terraform çıktısı: orders_backup_bucket
+  # Terraform çıktısı: orders_backup_bucket. Ortam değişkeni adıyla eşlenir.
   - target:
       kind: CronJob
       name: orders-backup
     patch: |-
-      - op: replace
-        path: /spec/jobTemplate/spec/template/spec/containers/0/env/1/value
-        value: cloud-native-lab-orders-backups-114989776093
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: orders-backup
+      spec:
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: upload
+                    env:
+                      - name: BACKUP_BUCKET
+                        value: cloud-native-lab-orders-backups-114989776093

@@ -23,6 +23,11 @@ spec:
       labels: {app: keycloak}
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.6.3
