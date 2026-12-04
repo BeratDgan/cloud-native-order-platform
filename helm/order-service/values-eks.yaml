@@ -5,10 +5,10 @@ orderService:
     repository: 114989776093.dkr.ecr.eu-north-1.amazonaws.com/order-service
   versions:
     - name: v1
-      tag: 8dc1f5fc72ade00462743039563f654145ba2fd2
+      tag: e8b8fb6db95eec4243ea995e3ce57e366a0e55d1
       replicaCount: 1
     - name: v2
-      tag: 8dc1f5fc72ade00462743039563f654145ba2fd2
+      tag: e8b8fb6db95eec4243ea995e3ce57e366a0e55d1
       replicaCount: 1
   kafkaBroker: kafka:9092
   oidcIssuer: http://localhost:8081/realms/orders
