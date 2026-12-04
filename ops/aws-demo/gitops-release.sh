@@ -69,6 +69,7 @@ for ((i=0; i<90; i++)); do
   sleep 5
 done
 kill "$load_pid" "$pf_pid" 2>/dev/null || true
+wait "$load_pid" "$pf_pid" 2>/dev/null || true
 echo "web-app rollout: $phase"
 if [[ "$phase" != Healthy ]]; then
   "${kc[@]}" -n demo get rollout web-app -o jsonpath='{.status.message}{"\n"}'
