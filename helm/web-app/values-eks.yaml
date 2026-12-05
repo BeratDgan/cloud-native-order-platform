@@ -6,7 +6,7 @@ webApp:
   oidcBrowserUrl: http://localhost:8081
   image:
     repository: 114989776093.dkr.ecr.eu-north-1.amazonaws.com/web-app
-    tag: c3dba7fce74d58c30aa115a80e2bd86acebb4685
+    tag: 432c8f556ae68e21934215fcac523428eccd2b95
   autoscaling:
     enabled: true
     minReplicas: 1
@@ -15,6 +15,6 @@ webApp:
     enabled: true
   rollout:
     enabled: true
-    revision: c3dba7fce74d58c30aa115a80e2bd86acebb4685-true
+    revision: 432c8f556ae68e21934215fcac523428eccd2b95-false
     # true yapılırsa yeni sürüm /healthz'de 503 döner; analiz canary'yi durdurur.
-    simulateFailure: true
+    simulateFailure: false

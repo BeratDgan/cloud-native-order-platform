@@ -2,7 +2,7 @@ userService:
   imagePullSecrets: []
   image:
     repository: 114989776093.dkr.ecr.eu-north-1.amazonaws.com/user-service
-    tag: c3dba7fce74d58c30aa115a80e2bd86acebb4685
+    tag: 432c8f556ae68e21934215fcac523428eccd2b95
   autoscaling:
     enabled: true
     minReplicas: 1
