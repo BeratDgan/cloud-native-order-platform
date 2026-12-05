@@ -8,13 +8,15 @@ metadata:
     app.kubernetes.io/name: web-app
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
+  args:
+    - name: canary-hash
   metrics:
     - name: istio-5xx-rate
       interval: 15s
       count: 3
       successCondition: result[0] <= {{ .Values.webApp.rollout.errorRateThreshold }}
       failureCondition: result[0] > {{ .Values.webApp.rollout.errorRateThreshold }}
-      failureLimit: 1
+      failureLimit: 0
       provider:
         prometheus:
           address: {{ .Values.webApp.rollout.prometheusAddress }}
@@ -22,13 +24,15 @@ spec:
             (sum(rate(istio_requests_total{
               reporter="destination",
               destination_workload="web-app",
+              pod=~"web-app-{{ "{{" }}args.canary-hash{{ "}}" }}-.*",
               response_code=~"5.*"
             }[1m])) or vector(0))
             /
             clamp_min(
               (sum(rate(istio_requests_total{
                 reporter="destination",
-                destination_workload="web-app"
+                destination_workload="web-app",
+                pod=~"web-app-{{ "{{" }}args.canary-hash{{ "}}" }}-.*"
               }[1m])) or vector(0)),
               0.001
             )

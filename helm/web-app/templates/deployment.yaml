@@ -34,11 +34,17 @@ spec:
               - {{ .Values.webApp.rollout.virtualServiceRoute }}
       steps:
         - setWeight: 20
+        # Prometheus 30 sn'de bir topluyor; analizden önce canary'nin en az iki ölçümü olsun.
         - pause:
-            duration: 30s
+            duration: 60s
         - analysis:
             templates:
               - templateName: {{ .Values.webApp.rollout.analysisTemplate }}
+            args:
+              # Sadece canary pod'larının hatasını ölç; stable trafiği oranı sulandırmasın.
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
         - setWeight: 50
         - pause:
             duration: 30s
@@ -70,6 +76,10 @@ spec:
           ports:
             - name: http
               containerPort: 3000
+            # PodMonitor yalnızca 15020 portunu ilan eden container'ları toplar.
+            - name: istio-metrics
+              containerPort: 15020
+              protocol: TCP
 
           # securityContext ile container için güvenlik önlemleri alındı
           #örneğin readOnlyRootFilesystem: true ile containerın root dosya sistemine yazma izni engellendi

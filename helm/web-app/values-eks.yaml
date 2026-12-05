@@ -15,6 +15,6 @@ webApp:
     enabled: true
   rollout:
     enabled: true
-    revision: 9d33456605054c3353cc0b360aa8f197c1d8adb6-true
+    revision: manual-fix-metrics
     # true yapılırsa yeni sürüm /healthz'de 503 döner; analiz canary'yi durdurur.
-    simulateFailure: true
+    simulateFailure: false
