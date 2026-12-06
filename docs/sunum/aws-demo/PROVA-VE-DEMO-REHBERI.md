@@ -93,28 +93,31 @@ Bu rehber 15–20 dakikalık teknik sunum içindir: yaklaşık 11 dakika slayt, 
 | # | Slayt | Süre | Tek cümlelik ana fikir |
 | --- | --- | --- | --- |
 | 1 | Kapak | 0:30 | Azure’daki platform artık bütünüyle AWS’de ve Git’ten yönetiliyor. |
-| 2 | Aynı uygulama, iki bulut | 1:00 | Önce Azure AKS, sonra AWS EKS. AWS tarafı tek parça anlatılır: Terraform, Keycloak, Kafka, S3 yedek ve Azure’daki platform araçlarının hepsi. Bu sunum AWS halini anlatıyor. |
-| 3 | Bir siparişin yolu | 1:00 | Gateway → web-app → order-service v1/v2 → PostgreSQL + outbox → Kafka. |
-| 4 | Terraform’da dört birim | 0:45 | Altyapı kodda; node’lar bilerek tek AZ’de. |
-| 5 | Altı parça değişti, beşi aynen geldi | 0:45 | Bulut servisleri değişti, platform araçları aynı. |
-| 6 | Bir kök uygulama, sırayla 19 uygulama | 1:00 | App-of-apps ve sync wave sırası. |
-| 7 | Jenkins image üretir, Argo CD dağıtır | 1:00 | Jenkins kümeye dokunmuyor, Git’e yazıyor. Canary %20, 60 sn bekleme. |
-| 8 | Istio trafiği bölüyor | 0:45 | 26.379 istekte tam %80/%20, sıfır hata. |
-| 9 | Hatalı sürüm canary’de kalır | 0:45 | Jenkins #12 Healthy (0/0/0), #11 Degraded: canary’de %100 5xx, sürüm durdu. |
-| 10 | Altı katman | 1:00 | Her güvenlik katmanı ayrı test edildi. |
-| 11 | Ölçekleme | 0:45 | Yükte 1’den 3 pod’a, VPA öneri veriyor. |
-| 12 | Gözlem | 0:30 | Metrik, alarm ve log tek yerde. |
-| 13 | Veri kaybolmadan geri dönmek | 0:45 | Yedek 23 sn, geri yükleme 19 sn. |
-| 14 | Maliyet | 0:30 | Free Plan kredisiyle çalışıyor, node’lar kapatılabiliyor. |
-| 15 | Canlı demo | 7:00 | Altı kanıt, aşağıda. |
-| 16 | Dersler | 1:00 | Yeşil ekran her şeyin çalıştığını söylemiyor. |
-| 17 | Teşekkürler | — | Sorular. |
+| 2 | Aynı uygulama, iki bulut | 0:45 | Önce Azure AKS, sonra AWS EKS. Bu sunum AWS halini anlatıyor. |
+| 3 | Mimari: tüm sistem tek resimde | 1:30 | Haritayı dört bölge olarak göster; sonraki slaytlar buranın bir köşesi. |
+| 4 | Bir siparişin yolu | 1:00 | Gateway → web-app → order-service v1/v2 → PostgreSQL + outbox → Kafka. |
+| 5 | AWS’de ne var, nasıl kuruldu? | 0:45 | Altı AWS parçası, hepsi Terraform ile 4 adımda. |
+| 6 | Altı parça değişti, beşi aynen geldi | 0:30 | Bulut servisleri değişti, platform araçları aynı. |
+| 7 | Git ne diyorsa o çalışır | 1:00 | Argo CD Git’le kümeyi karşılaştırır; zemin → platform → uygulama. |
+| 8 | Jenkins image üretir, Argo CD dağıtır | 1:00 | Jenkins kümeye dokunmuyor, Git’e yazıyor. Canary %20, 60 sn. |
+| 9 | Istio trafiği bölüyor | 0:45 | 26.379 istekte tam %80/%20, sıfır hata. |
+| 10 | Hatalı sürüm canary’de kalır | 0:45 | #12 Healthy, #11 Degraded: canary’de %100 5xx, sürüm durdu. |
+| 11 | Altı katman | 0:45 | Her güvenlik katmanı ayrı test edildi. |
+| 12 | Giriş yapmak sipariş vermeye yeter mi? | 1:00 | 401 oturum yok, 403 rol yok, 201 yazma hesabı. |
+| 13 | Root pod kümeye giremez | 0:45 | Kyverno Deny ve Audit; rapor üç root container buldu. |
+| 14 | Ölçekleme | 0:30 | Yükte 1’den 3 pod’a, VPA öneri veriyor. |
+| 15 | Gözlem | 0:30 | Metrik, alarm ve log tek yerde. |
+| 16 | Veri kaybolmadan geri dönmek | 0:45 | Yedek 23 sn, geri yükleme 19 sn, Kafka kesintisinde olay bekler. |
+| 17 | Maliyet | 0:30 | Cost Explorer’daki aylık ve yıllık tahmin; günde ~$5 açık, ~$2,5 kapalı. |
+| 18 | Demo | 7:00 | Altı kart, aşağıda. |
+| 19 | Dersler | 1:00 | Yeşil ekran her şeyin çalıştığını söylemiyor. |
+| 20 | Teşekkürler | — | Sorular. |
 
-Toplam: slaytlar yaklaşık 12 dakika, demo 7 dakika. Süre azsa 4, 5 ve 12. slaytları birer cümleyle geç.
+Toplam: slaytlar yaklaşık 14 dakika, demo yaklaşık 7 dakika. Süre azsa 6, 14 ve 15. slaytları birer cümleyle geç. Her slaytın ayrıntılı çalışması `SLAYT-SLAYT-CALISMA.md` içinde.
 
 ## 4. Canlı demo, adım adım
 
-Demo slaytında her adım bir tıkla açılır. Adımı yap, sonra tıkla.
+Demo slaytında altı kart var, sırası aşağıdaki adımlarla aynı.
 
 ### Adım 1 · Argo CD ve selfHeal (1 dk)
 
@@ -196,7 +199,7 @@ Kafka’yı ölçeklemek işe yaramaz: Argo CD selfHeal replica sayısını heme
 
 **Söyle:** “Sipariş ve olay aynı transaction’da yazılıyor. Kafka yokken olay tabloda bekliyor, Kafka dönünce yayımlanıyor. Buna transactional outbox deniyor.”
 
-**Ters giderse:** Sipariş 30 saniyede gönderilemediyse olay zaten yayımlanmış olur. O zaman “Kafka bu kadar hızlı döndü” de ve sorguda son siparişin dolu `published_at` değerini göster. Mekanizmayı slayt 3’le anlat.
+**Ters giderse:** Sipariş 30 saniyede gönderilemediyse olay zaten yayımlanmış olur. O zaman “Kafka bu kadar hızlı döndü” de ve sorguda son siparişin dolu `published_at` değerini göster. Mekanizmayı 4. slaytla anlat.
 
 ### Adım 5 · Kyverno (0,5 dk)
 
