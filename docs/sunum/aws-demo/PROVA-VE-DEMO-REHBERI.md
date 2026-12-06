@@ -108,7 +108,7 @@ Bu rehber 15–20 dakikalık teknik sunum içindir: yaklaşık 11 dakika slayt, 
 | 14 | Ölçekleme | 0:30 | Yükte 1’den 3 pod’a, VPA öneri veriyor. |
 | 15 | Gözlem | 0:30 | Metrik, alarm ve log tek yerde. |
 | 16 | Veri kaybolmadan geri dönmek | 0:45 | Yedek 23 sn, geri yükleme 19 sn, Kafka kesintisinde olay bekler. |
-| 17 | Maliyet | 0:30 | Cost Explorer’daki aylık ve yıllık tahmin; günde ~$5 açık, ~$2,5 kapalı. |
+| 17 | Maliyet | 0:30 | Pricing Calculator 7/24: $235,61/ay, $2.827/yıl; gerçek kullanım node’lar kapatıldığı için daha düşük. |
 | 18 | Demo | 7:00 | Altı kart, aşağıda. |
 | 19 | Dersler | 1:00 | Yeşil ekran her şeyin çalıştığını söylemiyor. |
 | 20 | Teşekkürler | — | Sorular. |

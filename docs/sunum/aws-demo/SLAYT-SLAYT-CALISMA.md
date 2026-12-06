@@ -48,7 +48,7 @@ Sunum dört bölümden oluşur. Ana fikir: önce haritayı göster, sonra harita
 | 14 | Ölçekleme | Güvence |
 | 15 | Gözlem | Güvence |
 | 16 | Arıza ve dönüş | Güvence |
-| 17 | Maliyet (Cost Explorer görüntüsü) | İşletme |
+| 17 | Maliyet: 7/24 açık kalsa ne tutar? | İşletme |
 | 18 | Demo | İşletme |
 | 19 | Dersler | İşletme |
 | 20 | Teşekkürler | İşletme |
@@ -486,27 +486,34 @@ curl -s -w ' HTTP %{http_code}\n' -X POST http://127.0.0.1:3000/api/orders \
 
 ## 17 · Maliyet
 
-**Ekranda ne var:** solda Cost Explorer ekran görüntüsü için boş çerçeve, sağda günlük maliyet ($5 açık, $2,5 kapalı) ve kalan kredi $94.
+**Ekranda ne var:**
 
-**Görüntüyü ekleme:**
+- Solda AWS Pricing Calculator’ın 7/24 tahmini: **$235,61 / ay**, **$2.827,32 / yıl**.
+- Sağda kalem kalem çubuklar: EC2 $153,58, EKS $73,00, Public IPv4 $7,30, EBS $1,00, S3 + ECR + Secrets Manager $0,73.
 
-1. AWS konsolunda Cost Explorer’ı aç ve tahmini aylık ile yıllık maliyeti gösteren ekranın görüntüsünü al.
-2. Deste editöründe Maliyet slaytındaki boş çerçeveye tıkla, sonra “Add image…” ile görüntüyü seç.
-3. Görüntü çerçeveye sığdırılır.
-
-**Söyle:** “Cost Explorer’ın tahmini burada: aylık X, yıllık Y.” Rakamları görüntüden oku. “Node’lar açıkken günde yaklaşık 5 dolar, kapalıyken 2,5. Kapalıyken para yakan tek şey EKS kontrol düzlemi.”
+**Söyle:** “Bu, kurulumun birebir aynısının Pricing Calculator’daki 7/24 açık tahmini: ayda 235, yılda yaklaşık 2.827 dolar. Paranın üçte ikisi iki EC2 sunucusu, üçte biri EKS kontrol düzlemi. Load balancer ve NAT koymadım, o kalemler yok. Gerçek harcamam bunun altında, çünkü çalışmadığım zaman node’ları kapatıyorum.”
 
 **Bilmen gerekenler:**
 
-- Kontrol düzlemi saatte $0,10, günde $2,40.
-- Node açıkken günlük ≈ $5,07: EC2 $2,44 + EKS $2,40 + ~$0,20 disk ve diğer.
-- Kalan kredi $94,19 (5 Aralık). Free Plan 5 Mayıs 2027’de biter.
-- Azure tahmini ayda $218,95.
-- Cost Explorer’da krediler maliyeti sıfır gösterebilir. Brüt maliyeti görmek için filtreye “Record type ≠ Credit” ekle.
+- Hesap linki: https://calculator.aws/#/estimate?id=fd4a06bb3693d9c55e2218e1b5e41e9d60edf756
+- Hesaba giren kalemler:
+  - EKS: 1 küme.
+  - EC2: 2 × m7i-flex.large, On-Demand, %100 kullanım, node başına 30 GB gp3 disk.
+  - EBS: 4 × 3 GB gp3.
+  - Public IPv4: 2 adres.
+  - S3: 1 GB. ECR: 3 GB. Secrets Manager: 1 secret.
+- Kontrol düzlemi saatte $0,10; günde $2,40, ayda $73. Node’lar kapalıyken de ödenir.
+- Ölçülen gerçek kullanım: node açık günde ≈ $5,07, kapalı ≈ $2,55. Kalan kredi $94,19 (5 Aralık).
+- Cost Explorer’da krediler maliyeti sıfır gösterir. Brüt maliyeti görmek için Charge type → Excludes → sadece Credit.
 
 **Olası sorular:**
 
-- *Production’da ne tutar?* Çok AZ, RDS, MSK, ALB ve NAT ile birkaç kat. Hangi kalemlerin ekleneceğini say, rakam uydurma.
+- *AWS, Azure’dan pahalı mı?* Azure tahmini ayda $218,95’ti ve tek node içindi. AKS’in kontrol düzlemi ücretsiz katmanda bedava, EKS’inki ayda $73. Fark buradan geliyor.
+- *Nasıl ucuzlatırsın?*
+  - Savings Plan veya Spot instance kullanırım.
+  - Gece ve hafta sonu node’ları otomatik kapatırım.
+  - Graviton (ARM) instance’a geçerim. Bunun için image’ları arm64 için de build etmek gerekir.
+- *Production’da ne tutar?* Çok AZ, RDS, MSK, ALB ve NAT eklenir; birkaç kat artar. Kalemleri say, rakam uydurma.
 
 ---
 
